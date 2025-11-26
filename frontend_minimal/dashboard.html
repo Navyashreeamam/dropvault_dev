@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Dropvault</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #f5f5f5;
+            min-height: 100vh;
+        }
+        .navbar {
+            background: white;
+            padding: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .navbar h1 { color: #667eea; }
+        .navbar button {
+            background: #ef4444;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 40px auto;
+            padding: 20px;
+        }
+        .card {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .user-info {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        .info-item {
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+        .info-item strong {
+            display: block;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+        .btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 5px;
+        }
+        .btn:hover { background: #5568d3; }
+        .error {
+            background: #fee;
+            color: #c33;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .success {
+            background: #efe;
+            color: #3c3;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+        .debug-info {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            font-family: monospace;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="navbar">
+        <h1>🔐 Dropvault Dashboard</h1>
+        <button onclick="logout()">Logout</button>
+    </div>
+    
+    <div class="container">
+        <div id="message"></div>
+        <div id="loading" class="loading">Loading dashboard...</div>
+        <div id="content" style="display: none;"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8000/api/auth';
+        
+        // Debug: Check localStorage on page load
+        console.log('📦 Checking localStorage...');
+        console.log('Access Token:', localStorage.getItem('access_token')?.substring(0, 20) + '...');
+        console.log('Email:', localStorage.getItem('user_email'));
+        
+        // Get token from localStorage
+        function getToken() {
+            const token = localStorage.getItem('access_token');
+            if (!token) {
+                console.error('❌ No token found in localStorage');
+            } else {
+                console.log('✅ Token found:', token.substring(0, 20) + '...');
+            }
+            return token;
+        }
+        
+        // Show message
+        function showMessage(text, type) {
+            const messageDiv = document.getElementById('message');
+            messageDiv.className = type;
+            messageDiv.textContent = text;
+            messageDiv.style.display = 'block';
+        }
+        
+        // Check authentication
+        function checkAuth() {
+            const token = getToken();
+            if (!token) {
+                showMessage('❌ Not logged in. Redirecting to home...', 'error');
+                setTimeout(() => {
+                    window.location.href = '/';
+                }, 2000);
+                return false;
+            }
+            return true;
+        }
+        
+        // Load dashboard data
+        async function loadDashboard() {
+            console.log('🔄 Loading dashboard...');
+            
+            if (!checkAuth()) return;
+            
+            const token = getToken();
+            const url = `${API_BASE}/dashboard/`;
+            
+            console.log('📡 Fetching:', url);
+            console.log('🔑 Using token:', token.substring(0, 20) + '...');
+            
+            try {
+                const response = await fetch(url, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json',
+                    },
+                });
+                
+                console.log('📥 Response status:', response.status);
+                
+                const data = await response.json();
+                console.log('📥 Response data:', data);
+                
+                if (response.ok) {
+                    console.log('✅ Dashboard loaded successfully');
+                    displayDashboard(data);
+                } else {
+                    console.error('❌ Dashboard error:', data);
+                    if (response.status === 401) {
+                        showMessage('Session expired. Please login again.', 'error');
+                        localStorage.clear();
+                        setTimeout(() => {
+                            window.location.href = '/';
+                        }, 2000);
+                    } else {
+                        showMessage(data.error || 'Failed to load dashboard', 'error');
+                    }
+                }
+            } catch (error) {
+                console.error('❌ Network error:', error);
+                showMessage('Network error: ' + error.message, 'error');
+            } finally {
+                document.getElementById('loading').style.display = 'none';
+            }
+        }
+        
+        // Display dashboard
+        function displayDashboard(data) {
+            const content = document.getElementById('content');
+            content.style.display = 'block';
+            
+            content.innerHTML = `
+                <div class="card">
+                    <h2>${data.message}</h2>
+                    <div class="user-info">
+                        <div class="info-item">
+                            <strong>Email</strong>
+                            ${data.user.email}
+                        </div>
+                        <div class="info-item">
+                            <strong>Username</strong>
+                            ${data.user.username}
+                        </div>
+                        <div class="info-item">
+                            <strong>Login Method</strong>
+                            ${data.user.oauth_provider}
+                        </div>
+                        <div class="info-item">
+                            <strong>Email Verified</strong>
+                            ${data.user.email_verified ? '✅ Yes' : '❌ No'}
+                        </div>
+                    </div>
+                    
+                    ${data.user.avatar_url ? `
+                        <div style="margin-top: 20px;">
+                            <strong>Avatar:</strong><br>
+                            <img src="${data.user.avatar_url}" alt="Avatar" 
+                                 style="width: 100px; height: 100px; border-radius: 50%; margin-top: 10px;">
+                        </div>
+                    ` : ''}
+                    
+                    <div class="debug-info">
+                        <strong>Debug Info:</strong><br>
+                        Token: ${localStorage.getItem('access_token').substring(0, 30)}...<br>
+                        Provider: ${localStorage.getItem('oauth_provider')}<br>
+                        Stored Email: ${localStorage.getItem('user_email')}
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <h3>Quick Actions</h3>
+                    <button class="btn" onclick="testProfile()">Test Profile API</button>
+                    <button class="btn" onclick="testDebug()">Test Debug API</button>
+                </div>
+            `;
+        }
+        
+        // Test profile endpoint
+        async function testProfile() {
+            const token = getToken();
+            console.log('🔄 Testing profile API...');
+            
+            try {
+                const response = await fetch(`${API_BASE}/profile/`, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                    },
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    showMessage('✅ Profile API works!', 'success');
+                    console.log('Profile data:', data);
+                } else {
+                    showMessage('❌ ' + (data.error || 'Profile API failed'), 'error');
+                }
+            } catch (error) {
+                showMessage('❌ Network error: ' + error.message, 'error');
+            }
+        }
+        
+        // Test debug endpoint
+        async function testDebug() {
+            const token = getToken();
+            console.log('🔄 Testing debug API...');
+            
+            try {
+                const response = await fetch(`${API_BASE}/debug/`, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                    },
+                });
+                
+                const data = await response.json();
+                console.log('Debug data:', data);
+                showMessage('✅ Debug API response: ' + JSON.stringify(data), 'success');
+            } catch (error) {
+                showMessage('❌ Network error: ' + error.message, 'error');
+            }
+        }
+        
+        // Logout
+        async function logout() {
+            const token = getToken();
+            console.log('🔄 Logging out...');
+            
+            try {
+                const response = await fetch(`${API_BASE}/logout/`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                    },
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    showMessage('✅ Logged out successfully!', 'success');
+                    localStorage.clear();
+                    setTimeout(() => {
+                        window.location.href = '/';
+                    }, 1500);
+                } else {
+                    showMessage('❌ ' + (data.error || 'Logout failed'), 'error');
+                }
+            } catch (error) {
+                showMessage('❌ Network error: ' + error.message, 'error');
+            }
+        }
+        
+        // Load dashboard on page load
+        window.onload = function() {
+            console.log('🚀 Dashboard page loaded');
+            loadDashboard();
+        };
+    </script>
+</body>
+</html>

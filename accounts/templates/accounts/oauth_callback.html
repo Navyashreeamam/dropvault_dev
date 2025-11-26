@@ -2,36 +2,60 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>OAuth Callback - Dropvault</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OAuth Login - Dropvault</title>
     <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
-            font-family: system-ui, -apple-system, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             min-height: 100vh;
             display: flex;
             align-items: center;
             justify-content: center;
-            margin: 0;
+            padding: 20px;
         }
         .container {
             background: white;
             padding: 40px;
             border-radius: 12px;
             box-shadow: 0 20px 60px rgba(0,0,0,0.3);
-            max-width: 500px;
+            max-width: 600px;
+            width: 100%;
             text-align: center;
         }
-        .success { color: #22c55e; }
-        .error { color: #ef4444; }
-        h1 { margin-bottom: 20px; }
-        .token-box {
+        .success { color: #22c55e; font-size: 48px; margin-bottom: 20px; }
+        .error { color: #ef4444; font-size: 48px; margin-bottom: 20px; }
+        h1 { margin-bottom: 20px; color: #333; }
+        .user-info {
             background: #f5f5f5;
-            padding: 15px;
-            border-radius: 6px;
+            padding: 20px;
+            border-radius: 8px;
             margin: 20px 0;
-            word-break: break-all;
-            font-family: monospace;
-            font-size: 12px;
+            text-align: left;
+        }
+        .user-info p {
+            margin: 10px 0;
+            display: flex;
+            justify-content: space-between;
+        }
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .redirect-message {
+            color: #666;
+            margin-top: 20px;
+            font-size: 14px;
         }
         .btn {
             background: #667eea;
@@ -41,45 +65,73 @@
             border-radius: 6px;
             cursor: pointer;
             font-size: 16px;
-            margin-top: 20px;
+            margin: 10px 5px;
+            text-decoration: none;
+            display: inline-block;
         }
+        .btn:hover { background: #5568d3; }
+        .btn-secondary { background: #6c757d; }
+        .btn-secondary:hover { background: #5a6268; }
     </style>
 </head>
 <body>
     <div class="container">
         {% if success %}
-            <h1 class="success">✅ Login Successful!</h1>
-            <p>Provider: <strong>{{ provider|title }}</strong></p>
-            <p>Email: <strong>{{ user.email }}</strong></p>
+            <div class="success">✅</div>
+            <h1>Login Successful!</h1>
             
-            <div class="token-box">
-                <strong>Access Token:</strong><br>
-                {{ access_token }}
+            <div class="user-info">
+                <p><strong>Provider:</strong> <span>{{ provider|title }}</span></p>
+                <p><strong>Email:</strong> <span>{{ user.email }}</span></p>
+                <p><strong>Username:</strong> <span>{{ user.username }}</span></p>
             </div>
             
-            <button class="btn" onclick="saveAndRedirect()">
-                Continue to Dashboard
-            </button>
+            <div class="spinner"></div>
+            <p class="redirect-message">Redirecting to dashboard...</p>
             
             <script>
-                const accessToken = "{{ access_token }}";
-                const refreshToken = "{{ refresh_token }}";
-                
-                function saveAndRedirect() {
+                // Immediately save tokens
+                (function() {
+                    const accessToken = "{{ access_token }}";
+                    const refreshToken = "{{ refresh_token }}";
+                    const provider = "{{ provider }}";
+                    const userEmail = "{{ user.email }}";
+                    
+                    console.log('🔐 Saving tokens to localStorage...');
+                    console.log('📧 Email:', userEmail);
+                    console.log('🔑 Token preview:', accessToken.substring(0, 20) + '...');
+                    
+                    // Save to localStorage
                     localStorage.setItem('access_token', accessToken);
                     localStorage.setItem('refresh_token', refreshToken);
-                    window.location.href = '/api/auth/dashboard/';
-                }
-                
-                // Auto-redirect after 3 seconds
-                setTimeout(saveAndRedirect, 3000);
+                    localStorage.setItem('oauth_provider', provider);
+                    localStorage.setItem('user_email', userEmail);
+                    
+                    console.log('✅ Tokens saved successfully');
+                    
+                    // Verify storage
+                    const savedToken = localStorage.getItem('access_token');
+                    if (savedToken === accessToken) {
+                        console.log('✅ Token verification successful');
+                    } else {
+                        console.error('❌ Token verification failed!');
+                    }
+                    
+                    // Redirect after 2 seconds
+                    setTimeout(function() {
+                        console.log('🔄 Redirecting to dashboard...');
+                        window.location.href = '/dashboard.html';
+                    }, 2000);
+                })();
             </script>
+            
         {% else %}
-            <h1 class="error">❌ Login Failed</h1>
-            <p>{{ error }}</p>
-            <button class="btn" onclick="window.location.href='/api/auth/login/'">
-                Try Again
-            </button>
+            <div class="error">❌</div>
+            <h1>Login Failed</h1>
+            <p style="color: #666; margin: 20px 0;">{{ error }}</p>
+            
+            <a href="/api/auth/oauth/{{ provider }}/" class="btn">Try Again</a>
+            <a href="/" class="btn btn-secondary">Go Home</a>
         {% endif %}
     </div>
 </body>
